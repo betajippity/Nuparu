@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(NuparuBoostConsumer LANGUAGES CXX)
+find_package(Boost 1.92.0 EXACT CONFIG REQUIRED COMPONENTS filesystem random)
+add_executable(boost-consumer main.cpp)
+target_link_libraries(boost-consumer PRIVATE Boost::filesystem Boost::random)

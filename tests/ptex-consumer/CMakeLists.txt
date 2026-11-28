@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(NuparuPtexConsumer LANGUAGES CXX)
+find_package(Ptex 2.5.4 EXACT CONFIG REQUIRED)
+add_executable(ptex-consumer main.cpp)
+target_link_libraries(ptex-consumer PRIVATE Ptex::Ptex_static)

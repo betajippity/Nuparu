@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(NuparuTBBConsumer LANGUAGES CXX)
+find_package(TBB 2023.2.0 EXACT CONFIG REQUIRED COMPONENTS tbb tbbmalloc)
+add_executable(tbb-consumer main.cpp)
+target_link_libraries(tbb-consumer PRIVATE TBB::tbb TBB::tbbmalloc)

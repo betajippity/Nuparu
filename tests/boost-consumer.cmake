@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.20)
+file(REMOVE_RECURSE "${TEST_DIR}")
+file(MAKE_DIRECTORY "${TEST_DIR}/package")
+file(COPY "${PACKAGE_DIR}/" DESTINATION "${TEST_DIR}/package")
+if(EXISTS "${TEST_DIR}/package/include/boost/python.hpp")
+    message(FATAL_ERROR "The Nuparu package unexpectedly installed Boost.Python")
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}" -S "${TEST_SOURCE_DIR}" -B "${TEST_DIR}/build"
+    -G "${TEST_GENERATOR}" "-DBoost_DIR=${TEST_DIR}/package/lib/cmake/Boost-1.92.0"
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Relocated Boost consumer configuration failed")
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${TEST_DIR}/build" RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Relocated Boost consumer build failed")
+endif()
+execute_process(COMMAND "${TEST_DIR}/build/boost-consumer${TEST_EXECUTABLE_SUFFIX}"
+    WORKING_DIRECTORY "${TEST_DIR}" RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Relocated Boost consumer failed: ${result}")
+endif()

@@ -1,0 +1,36 @@
+cmake_minimum_required(VERSION 3.20)
+file(REMOVE_RECURSE "${TEST_DIR}")
+file(MAKE_DIRECTORY "${TEST_DIR}/package")
+file(COPY "${PACKAGE_DIR}/" DESTINATION "${TEST_DIR}/package")
+if(NUPARU_BUILD_TBB)
+    set(tbb_dir "${TEST_DIR}/package/lib/cmake/TBB")
+else()
+    set(tbb_dir "${TEST_DIR}/package/lib/cmake/NuparuTBB")
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}" -S "${TEST_SOURCE_DIR}" -B "${TEST_DIR}/build"
+    -G "${TEST_GENERATOR}" "-Dembree_DIR=${TEST_DIR}/package/lib/cmake/embree-4.4.0"
+    "-DTBB_DIR=${tbb_dir}" "-DNUPARU_TBB_ROOT=${NUPARU_TBB_ROOT}"
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Relocated Embree consumer configuration failed")
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${TEST_DIR}/build" RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Relocated Embree consumer build failed")
+endif()
+if(CMAKE_HOST_WIN32)
+    if(NUPARU_BUILD_TBB)
+        set(tbb_runtime_dir "${TEST_DIR}/package/bin")
+    else()
+        set(tbb_runtime_dir "${NUPARU_TBB_ROOT}/lib")
+    endif()
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env "PATH=${tbb_runtime_dir};$ENV{PATH}"
+        "${TEST_DIR}/build/embree-consumer${TEST_EXECUTABLE_SUFFIX}" RESULT_VARIABLE result)
+else()
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env
+        "LD_LIBRARY_PATH=" "LD_PRELOAD=" "DYLD_LIBRARY_PATH=" "DYLD_FALLBACK_LIBRARY_PATH=" "DYLD_INSERT_LIBRARIES="
+        "${TEST_DIR}/build/embree-consumer${TEST_EXECUTABLE_SUFFIX}" RESULT_VARIABLE result)
+endif()
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Embree intersection/instancing test failed: ${result}")
+endif()

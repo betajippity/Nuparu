@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(NuparuOpenVDBConsumer LANGUAGES CXX)
+find_package(NuparuVDB CONFIG REQUIRED)
+add_executable(openvdb-consumer main.cpp)
+target_link_libraries(openvdb-consumer PRIVATE Nuparu::openvdb Nuparu::nanovdb)

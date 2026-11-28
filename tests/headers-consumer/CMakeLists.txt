@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(NuparuHeadersConsumer LANGUAGES CXX)
+find_package(NuparuHeaders CONFIG REQUIRED)
+add_executable(headers-consumer main.cpp)
+target_compile_features(headers-consumer PRIVATE cxx_std_17)
+target_link_libraries(headers-consumer PRIVATE Nuparu::headers)

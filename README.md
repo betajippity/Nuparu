@@ -23,7 +23,7 @@ From the Nuparu checkout, choose a distinct name for the host and compiler:
 ```sh
 git submodule update --init --recursive
 nuparu_repo="$PWD"
-nuparu_arch=full-native-linux-gcc16
+nuparu_arch=[PACKAGE NAME GOES HERE]
 cmake -S . -B "build/$nuparu_arch" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$nuparu_repo/packages/$nuparu_arch" \
@@ -51,7 +51,7 @@ with `-DNUPARU_OPENSUBDIV_GPU=OFF`. From the Nuparu checkout:
 
 ```bat
 set NUPARU_REPO=%CD%
-set NUPARU_ARCH=full-windows
+set NUPARU_ARCH=[PACKAGE NAME GOES HERE]
 git submodule update --init --recursive
 cmake -S . -B "build\%NUPARU_ARCH%" -G Ninja ^
   -DCMAKE_BUILD_TYPE=Release ^
