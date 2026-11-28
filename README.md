@@ -11,8 +11,10 @@ the remaining sources and headers are supplied by the pinned dependencies.
 The package uses shared oneTBB and static libraries for the other compiled
 dependencies. Windows libraries use the static MSVC runtime. Packages are
 specific to their OS, architecture, compiler, configuration and GPU options.
-See [CY2027-UPGRADE.md](CY2027-UPGRADE.md) for the upgraded versions and
-compatibility considerations.
+
+Nuparu selects Boost.Filesystem and Boost.Random and their transitive dependencies.
+OpenVDB and NanoVDB use their own bundled Blosc implementations; Nuparu does not
+build a separate Blosc library.
 
 ## macOS and Linux
 
@@ -72,7 +74,6 @@ Wherever relevant, Nuparu generally follows the latest [VFX Reference Platform](
 
 |  |  |
 |---|---:|
-| [Blosc (c-blosc)](https://github.com/Blosc) | 1.21.6 |
 | [Boost](https://github.com/boostorg/boost) | 1.92.0, selected subset |
 | [cereal](https://uscilab.github.io/cereal/) | 1.3.2, with custom compatibility patch |
 | [cppzmq](https://github.com/zeromq/cppzmq) | 4.10.0 |

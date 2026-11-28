@@ -8,7 +8,7 @@ include(ExternalProject)
 option(NUPARU_BUILD_ALL "Build the complete Takua dependency package" ON)
 option(NUPARU_BUILD_EMBREE "Build the experimental native Embree package" OFF)
 option(NUPARU_BUILD_TBB "Build and package shared oneTBB" OFF)
-option(NUPARU_BUILD_BOOST "Build the Boost subset used by Takua and legacy OpenVDB" OFF)
+option(NUPARU_BUILD_BOOST "Build the Boost subset used by Takua" OFF)
 option(NUPARU_BUILD_PTEX "Build the Ptex pilot" OFF)
 option(NUPARU_BUILD_PARTIO "Build the Partio pilot" OFF)
 option(NUPARU_BUILD_GLEW "Build static GLEW" OFF)
@@ -17,14 +17,13 @@ option(NUPARU_BUILD_ZMQ "Build static ZeroMQ and install cppzmq" OFF)
 option(NUPARU_BUILD_HEADERS "Package GLM, stb, tinyformat and cereal headers" OFF)
 option(NUPARU_BUILD_SOURCES "Package ImGui, imnodes, RMSD and Sobol sources" OFF)
 set(NUPARU_GLEW_ARCHIVE "" CACHE FILEPATH "Optional local GLEW 2.2.0 release archive")
-option(NUPARU_BUILD_BLOSC "Build static Blosc" OFF)
 option(NUPARU_BUILD_OPENVDB "Build OpenVDB and NanoVDB" OFF)
 option(NUPARU_NANOVDB_CUDA "Enable CUDA support in the NanoVDB build" OFF)
 option(NUPARU_BUILD_OPENSUBDIV "Build the OpenSubdiv pilot" OFF)
 if(NUPARU_BUILD_ALL)
     # Normal variables deliberately shadow cached pilot selections. Turning the
     # profile off restores the individual options without rewriting the cache.
-    foreach(dependency EMBREE TBB BOOST PTEX PARTIO GLEW CPUINFO ZMQ HEADERS SOURCES BLOSC OPENVDB OPENSUBDIV)
+    foreach(dependency EMBREE TBB BOOST PTEX PARTIO GLEW CPUINFO ZMQ HEADERS SOURCES OPENVDB OPENSUBDIV)
         set(NUPARU_BUILD_${dependency} ON)
     endforeach()
 endif()
@@ -38,7 +37,6 @@ option(NUPARU_OPENSUBDIV_CUDA "Build the OpenSubdiv CUDA backend" ${_nuparu_osd_
 option(NUPARU_OPENSUBDIV_OPENGL "Build the OpenSubdiv OpenGL backend" ON)
 option(NUPARU_OPENSUBDIV_METAL "Build the OpenSubdiv Metal backend on macOS" ${APPLE})
 set(NUPARU_OPENSUBDIV_CUDA_ARCHITECTURES "52" CACHE STRING "CUDA architectures for OpenSubdiv")
-set(NUPARU_BOOST_LEGACY_OPENVDB_ROOT "" CACHE PATH "Optional legacy Nuparu prefix for testing OpenVDB with packaged Boost")
 set(NUPARU_TBB_ROOT "" CACHE PATH "Legacy Nuparu platform prefix supplying TBB")
 set(NUPARU_ISPC_EXECUTABLE "" CACHE FILEPATH "Optional override for the ISPC compiler")
 set(NUPARU_ISPC_ARCHIVE "" CACHE FILEPATH "Optional local ISPC 1.32.0 release archive")
@@ -132,9 +130,6 @@ foreach(dependency GLEW CPUINFO ZMQ)
         endforeach()
     endif()
 endforeach()
-if(NUPARU_BUILD_BLOSC AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/blosc/CMakeLists.txt")
-    message(FATAL_ERROR "Blosc submodule is missing. Run: git submodule update --init --recursive")
-endif()
 if(NUPARU_BUILD_OPENVDB)
     if(NOT NUPARU_BUILD_TBB)
         message(FATAL_ERROR "OpenVDB requires NUPARU_BUILD_TBB=ON")
@@ -152,18 +147,11 @@ if(NUPARU_BUILD_OPENSUBDIV)
     endif()
 endif()
 if(NUPARU_BUILD_BOOST)
-    foreach(boost_file CMakeLists.txt tools/cmake/include/BoostRoot.cmake libs/headers/CMakeLists.txt libs/filesystem/CMakeLists.txt libs/random/CMakeLists.txt libs/iostreams/CMakeLists.txt)
+    foreach(boost_file CMakeLists.txt tools/cmake/include/BoostRoot.cmake libs/headers/CMakeLists.txt libs/filesystem/CMakeLists.txt libs/random/CMakeLists.txt)
         if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/boost/${boost_file}")
             message(FATAL_ERROR "Boost sources are incomplete (${boost_file}). Run: git submodule update --init --recursive")
         endif()
     endforeach()
-    if(NUPARU_BUILD_OPENVDB)
-        foreach(boost_module interprocess container intrusive move)
-            if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/boost/libs/${boost_module}/CMakeLists.txt")
-                message(FATAL_ERROR "Boost ${boost_module} is required for OpenVDB. Run: git submodule update --init --recursive")
-            endif()
-        endforeach()
-    endif()
 endif()
 
 set(NUPARU_STAGE_DIR "${CMAKE_CURRENT_BINARY_DIR}/stage")
@@ -233,10 +221,7 @@ if(NUPARU_BUILD_TBB)
 endif()
 
 if(NUPARU_BUILD_BOOST)
-    set(nuparu_boost_libraries "filesystem|random|iostreams")
-    if(NUPARU_BUILD_OPENVDB)
-        string(APPEND nuparu_boost_libraries "|interprocess")
-    endif()
+    set(nuparu_boost_libraries "filesystem|random")
     ExternalProject_Add(nuparu-boost
         SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/boost"
         DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
@@ -247,11 +232,15 @@ if(NUPARU_BUILD_BOOST)
             -DBOOST_INCLUDE_LIBRARIES:STRING=${nuparu_boost_libraries}
             -DBOOST_ENABLE_PYTHON:BOOL=OFF -DBOOST_ENABLE_MPI:BOOL=OFF
             -DBOOST_RANDOM_ENABLE_RANDOM_DEVICE:BOOL=OFF
-            -DBOOST_IOSTREAMS_ENABLE_ZLIB:BOOL=OFF -DBOOST_IOSTREAMS_ENABLE_BZIP2:BOOL=OFF
-            -DBOOST_IOSTREAMS_ENABLE_LZMA:BOOL=OFF -DBOOST_IOSTREAMS_ENABLE_ZSTD:BOOL=OFF
             -DCMAKE_DISABLE_FIND_PACKAGE_ICU:BOOL=ON
             -DBOOST_INSTALL_LAYOUT:STRING=system -DBUILD_TESTING:BOOL=OFF
         LIST_SEPARATOR |
+    )
+    # Upstream's install step does not remove components disabled since the
+    # previous build, so start with a clean stage before collecting its files.
+    ExternalProject_Add_Step(nuparu-boost clean-stage
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${NUPARU_STAGE_DIR}/boost"
+        DEPENDEES build DEPENDERS install ALWAYS TRUE
     )
     ExternalProject_Add_Step(nuparu-boost install-license
         COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/boost/share/licenses/boost
@@ -359,52 +348,6 @@ ExternalProject_Add_Step(nuparu-zstd install-license
     COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/LICENSE ${NUPARU_STAGE_DIR}/zstd/share/licenses/zstd/LICENSE
     DEPENDEES install
 )
-if(WIN32)
-    set(nuparu_zstd_name "zstd_static.lib")
-else()
-    set(nuparu_zstd_name "libzstd.a")
-endif()
-set(nuparu_zstd_archive "${NUPARU_STAGE_DIR}/zstd/lib/${nuparu_zstd_name}")
-
-if(NUPARU_BUILD_BLOSC)
-    ExternalProject_Add(nuparu-blosc
-        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/blosc"
-        DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
-        DEPENDS nuparu-zlib nuparu-zstd
-        CMAKE_ARGS
-            -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/blosc
-            -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
-            ${NUPARU_COMMON_ARGS}
-            # Blosc 1.21.6 typedefs bool, which is a keyword in C23. GCC 16
-            # defaults to C23, so keep the library in the earlier C dialect.
-            -DCMAKE_C_STANDARD:STRING=11 -DCMAKE_C_STANDARD_REQUIRED:BOOL=ON
-            -DCMAKE_POLICY_VERSION_MINIMUM:STRING=3.5
-            -DBUILD_STATIC:BOOL=ON -DBUILD_SHARED:BOOL=OFF -DBUILD_TESTS:BOOL=OFF
-            -DBUILD_FUZZERS:BOOL=OFF -DBUILD_BENCHMARKS:BOOL=OFF
-            -DDEACTIVATE_AVX2:BOOL=ON -DDEACTIVATE_SNAPPY:BOOL=ON
-            -DPREFER_EXTERNAL_ZLIB:BOOL=ON -DPREFER_EXTERNAL_ZSTD:BOOL=ON
-            -DZLIB_INCLUDE_DIR:PATH=${NUPARU_STAGE_DIR}/zlib/include
-            -DZLIB_LIBRARY:FILEPATH=${NUPARU_STAGE_DIR}/zlib/lib/${nuparu_zlib_package_name}
-            -DZSTD_INCLUDE_DIR:PATH=${NUPARU_STAGE_DIR}/zstd/include
-            -DZSTD_LIBRARY:FILEPATH=${nuparu_zstd_archive}
-        LIST_SEPARATOR |
-    )
-    ExternalProject_Add_Step(nuparu-blosc install-license
-        COMMAND ${CMAKE_COMMAND} "-DBLOSC_CACHE=<BINARY_DIR>/CMakeCache.txt"
-            "-DBLOSC_STAGE=${NUPARU_STAGE_DIR}/blosc" "-DSTAGE_DIR=${NUPARU_STAGE_DIR}"
-            "-DZLIB_NAME=${nuparu_zlib_package_name}" "-DZSTD_NAME=${nuparu_zstd_name}" "-DSYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/prepare-blosc.cmake"
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/blosc/share/licenses/blosc
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/blosc/lib/cmake/NuparuBlosc
-        COMMAND ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/LICENSES ${NUPARU_STAGE_DIR}/blosc/share/licenses/blosc
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/LICENSE.txt ${NUPARU_STAGE_DIR}/blosc/share/licenses/blosc/LICENSE.txt
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/cmake/licenses/zstd-1.5.6-LICENSE ${NUPARU_STAGE_DIR}/blosc/share/licenses/blosc/ZSTD.txt
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/cmake/NuparuBloscConfig.cmake ${NUPARU_STAGE_DIR}/blosc/lib/cmake/NuparuBlosc/NuparuBloscConfig.cmake
-        DEPENDEES install
-    )
-    set(nuparu_blosc_dependency nuparu-blosc)
-endif()
-
 if(NUPARU_BUILD_GLEW)
     if(NUPARU_GLEW_ARCHIVE)
         set(nuparu_glew_url "${NUPARU_GLEW_ARCHIVE}")
@@ -830,11 +773,6 @@ if(NUPARU_BUILD_OPENVDB)
     set(nuparu_nanovdb_cuda_args)
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/cmake/NuparuVDBConfig.cmake"
         "${CMAKE_CURRENT_BINARY_DIR}/NuparuVDBConfig.cmake" @ONLY)
-    if(WIN32)
-        set(nuparu_blosc_archive "${NUPARU_STAGE_DIR}/blosc/lib/libblosc.lib")
-    else()
-        set(nuparu_blosc_archive "${NUPARU_STAGE_DIR}/blosc/lib/libblosc.a")
-    endif()
     if(NUPARU_NANOVDB_CUDA)
         foreach(variable CMAKE_CUDA_COMPILER CMAKE_CUDA_HOST_COMPILER CUDAToolkit_ROOT CMAKE_CUDA_ARCHITECTURES CMAKE_CUDA_FLAGS)
             if(DEFINED ${variable} AND NOT "${${variable}}" STREQUAL "")
@@ -853,18 +791,14 @@ if(NUPARU_BUILD_OPENVDB)
             -DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}
             ${NUPARU_COMMON_ARGS}
             -DCMAKE_CXX_STANDARD:STRING=17
-            -DBoost_DIR:PATH=${NUPARU_STAGE_DIR}/boost/lib/cmake/Boost-1.92.0
             -DTBB_DIR:PATH=${NUPARU_STAGE_DIR}/tbb/lib/cmake/TBB
             -DTBB_ROOT:PATH=${NUPARU_STAGE_DIR}/tbb
             -DImath_DIR:PATH=${NUPARU_STAGE_DIR}/Imath/lib/cmake/Imath
-            -DBlosc_ROOT:PATH=${NUPARU_STAGE_DIR}/blosc
-            -DBlosc_LIBRARY_RELEASE:FILEPATH=${nuparu_blosc_archive}
             -DZLIB_INCLUDE_DIR:PATH=${NUPARU_STAGE_DIR}/zlib/include
             -DZLIB_LIBRARY:FILEPATH=${NUPARU_STAGE_DIR}/zlib/lib/${nuparu_zlib_package_name}
             -DZstd_ROOT:PATH=${NUPARU_STAGE_DIR}/zstd
             -Dzstd_DIR:PATH=${NUPARU_STAGE_DIR}/zstd/lib/cmake/zstd
             -DUSE_PKGCONFIG:BOOL=OFF -DUSE_STATIC_DEPENDENCIES:BOOL=OFF
-            -DBLOSC_USE_STATIC_LIBS:BOOL=ON -DBoost_USE_STATIC_LIBS:BOOL=ON
             -DOPENVDB_CORE_SHARED:BOOL=OFF -DOPENVDB_CORE_STATIC:BOOL=ON
             -DOPENVDB_BUILD_BINARIES:BOOL=OFF -DOPENVDB_BUILD_UNITTESTS:BOOL=OFF
             -DOPENVDB_BUILD_PYTHON_MODULE:BOOL=OFF -DOPENVDB_INSTALL_CMAKE_MODULES:BOOL=OFF
@@ -923,11 +857,10 @@ add_custom_target(nuparu-package ALL
         "-DNUPARU_INCLUDE_ZMQ=${NUPARU_BUILD_ZMQ}"
         "-DNUPARU_INCLUDE_HEADERS=${NUPARU_BUILD_HEADERS}"
         "-DNUPARU_INCLUDE_SOURCES=${NUPARU_BUILD_SOURCES}"
-        "-DNUPARU_INCLUDE_BLOSC=${NUPARU_BUILD_BLOSC}"
         "-DNUPARU_INCLUDE_OPENVDB=${NUPARU_BUILD_OPENVDB}"
         "-DNUPARU_INCLUDE_OPENSUBDIV=${NUPARU_BUILD_OPENSUBDIV}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/assemble-package.cmake"
-    DEPENDS nuparu-jsoncpp nuparu-glfw nuparu-zlib nuparu-Imath nuparu-openexr ${nuparu_tbb_dependency} ${nuparu_embree_dependency} ${nuparu_boost_dependency} ${nuparu_ptex_dependency} ${nuparu_partio_dependency} ${nuparu_osd_dependency} ${nuparu_blosc_dependency} ${nuparu_openvdb_dependency} ${nuparu_glew_dependency} ${nuparu_cpuinfo_dependency} ${nuparu_zmq_dependency} ${nuparu_headers_dependency} ${nuparu_sources_dependency}
+    DEPENDS nuparu-jsoncpp nuparu-glfw nuparu-zlib nuparu-Imath nuparu-openexr ${nuparu_tbb_dependency} ${nuparu_embree_dependency} ${nuparu_boost_dependency} ${nuparu_ptex_dependency} ${nuparu_partio_dependency} ${nuparu_osd_dependency} ${nuparu_openvdb_dependency} ${nuparu_glew_dependency} ${nuparu_cpuinfo_dependency} ${nuparu_zmq_dependency} ${nuparu_headers_dependency} ${nuparu_sources_dependency}
     VERBATIM
 )
 
@@ -952,7 +885,7 @@ if(NUPARU_BUILD_GLEW AND NUPARU_BUILD_CPUINFO AND NUPARU_BUILD_ZMQ)
             "-DTEST_EXECUTABLE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/graphics-dependency-consumer.cmake")
 endif()
-foreach(dependency ptex opensubdiv partio blosc openvdb headers sources)
+foreach(dependency ptex opensubdiv partio openvdb headers sources)
     string(TOUPPER "${dependency}" dependency_upper)
     if(NUPARU_BUILD_${dependency_upper})
         add_test(NAME ${dependency}-consumer
@@ -976,22 +909,6 @@ if(NUPARU_BUILD_BOOST)
             "-DTEST_GENERATOR=${CMAKE_GENERATOR}"
             "-DTEST_EXECUTABLE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/boost-consumer.cmake")
-    if(NUPARU_BOOST_LEGACY_OPENVDB_ROOT)
-        if(NOT NUPARU_BUILD_TBB)
-            message(FATAL_ERROR "Legacy OpenVDB / Boost test requires NUPARU_BUILD_TBB=ON")
-        endif()
-        add_test(NAME legacy-openvdb-boost
-            COMMAND ${CMAKE_COMMAND}
-                "-DPACKAGE_DIR=${CMAKE_INSTALL_PREFIX}"
-                "-DLEGACY_ROOT=${NUPARU_BOOST_LEGACY_OPENVDB_ROOT}"
-                "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/test-legacy-openvdb-boost"
-                "-DTEST_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/legacy-openvdb-boost"
-                "-DTEST_GENERATOR=${CMAKE_GENERATOR}"
-                "-DTEST_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
-                "-DTEST_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}"
-                "-DTEST_EXECUTABLE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}"
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/legacy-openvdb-boost.cmake")
-    endif()
 endif()
 if(NUPARU_BUILD_TBB)
     add_test(NAME tbb-consumer
