@@ -1,7 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-foreach(pair "Tbb_INCLUDE_DIR|tbb" "Tbb_tbb_LIBRARY_RELEASE|tbb"
-             "Blosc_INCLUDE_DIR|blosc" "Blosc_LIBRARY_RELEASE|blosc"
-             "Boost_DIR|boost" "Imath_DIR|Imath" "ZLIB_INCLUDE_DIR|zlib")
+foreach(pair "TBB_DIR|tbb" "zstd_DIR|zstd" "Imath_DIR|Imath" "ZLIB_INCLUDE_DIR|zlib")
     string(REPLACE "|" ";" fields "${pair}")
     list(GET fields 0 name)
     list(GET fields 1 dependency)

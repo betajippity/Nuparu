@@ -1,6 +1,8 @@
 get_filename_component(_nuparu_blosc_prefix "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 include(CMakeFindDependencyMacro)
 find_dependency(Threads)
+set(zstd_DIR "${_nuparu_blosc_prefix}/lib/cmake/zstd")
+find_dependency(zstd 1.5.7 EXACT CONFIG PATHS "${zstd_DIR}" NO_DEFAULT_PATH)
 if(WIN32)
     set(_nuparu_blosc_archive "${_nuparu_blosc_prefix}/lib/libblosc.lib")
     set(_nuparu_zlib_archive "${_nuparu_blosc_prefix}/lib/z.lib")
@@ -31,5 +33,5 @@ if(NOT TARGET Nuparu::blosc)
     add_library(Nuparu::blosc STATIC IMPORTED GLOBAL)
     set_target_properties(Nuparu::blosc PROPERTIES IMPORTED_LOCATION "${_nuparu_blosc_archive}"
         INTERFACE_INCLUDE_DIRECTORIES "${_nuparu_blosc_prefix}/include"
-        INTERFACE_LINK_LIBRARIES "ZLIB::ZLIB;Threads::Threads")
+        INTERFACE_LINK_LIBRARIES "ZLIB::ZLIB;zstd::libzstd_static;Threads::Threads")
 endif()

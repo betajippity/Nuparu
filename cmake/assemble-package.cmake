@@ -7,7 +7,7 @@ if(EXISTS "${manifest}")
 endif()
 
 set(package_files)
-set(dependencies jsoncpp glfw zlib Imath openexr)
+set(dependencies jsoncpp glfw zlib zstd libdeflate Imath openexr)
 if(NUPARU_INCLUDE_SOURCES)
     list(APPEND dependencies sources)
 endif()

@@ -11,6 +11,8 @@ the remaining sources and headers are supplied by the pinned dependencies.
 The package uses shared oneTBB and static libraries for the other compiled
 dependencies. Windows libraries use the static MSVC runtime. Packages are
 specific to their OS, architecture, compiler, configuration and GPU options.
+See [CY2027-UPGRADE.md](CY2027-UPGRADE.md) for the upgraded versions and
+compatibility considerations.
 
 ## macOS and Linux
 
@@ -65,7 +67,8 @@ Windows package libraries use the static MSVC runtime; TBB itself remains a DLL.
 
 ## Versions
 
-Nuparu currently contains dependencies at the following versions:
+Wherever relevant, Nuparu generally follows the latest [VFX Reference Platform](https://vfxplatform.com)
+(currently CY2027). Nuparu currently contains dependencies at the following versions:
 
 |  |  |
 |---|---:|
@@ -80,19 +83,21 @@ Nuparu currently contains dependencies at the following versions:
 | [GLM](http://glm.g-truc.net/) | 1.0.1 |
 | [Dear ImGui](https://github.com/ocornut/imgui) | 1.92.0 docking |
 | [imnodes](https://github.com/Nelarius/imnodes) | 0.5, with custom compatibility patch |
-| [Imath](https://github.com/AcademySoftwareFoundation/Imath) | 3.1.12 |
+| [Imath](https://github.com/AcademySoftwareFoundation/Imath) | 3.2.3 |
 | [jsoncpp](https://github.com/open-source-parsers/jsoncpp) | 1.9.6 |
-| [libdeflate](https://github.com/ebiggers/libdeflate) | 1.18, embedded in OpenEXR |
-| [NanoVDB](https://github.com/AcademySoftwareFoundation/openvdb) | From OpenVDB 12.0.1; NanoVDB’s own version is 32.7.0 |
-| [oneTBB](https://github.com/uxlfoundation/onetbb) | 2022.1.0 |
-| [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) | 3.3.4 |
+| [libdeflate](https://github.com/ebiggers/libdeflate) | 1.26 |
+| [NanoVDB](https://github.com/AcademySoftwareFoundation/openvdb) | From OpenVDB 14.0.0; NanoVDB’s own version is 32.11.0 |
+| [oneTBB](https://github.com/uxlfoundation/oneTBB) | 2023.2.0 |
+| [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) | 3.5.5 |
+| [OpenJPH](https://github.com/aous72/OpenJPH) | 0.33.0, vendored by OpenEXR |
 | [OpenSubdiv](https://github.com/pixaranimationstudios/opensubdiv) | 3.8.0 |
-| [OpenVDB](https://github.com/AcademySoftwareFoundation/openvdb) | 12.0.1 |
+| [OpenVDB](https://github.com/AcademySoftwareFoundation/openvdb) | 14.0.0 |
 | [Partio](https://github.com/wdas/partio) | 1.19.0 |
-| [Ptex](https://github.com/wdas/ptex) | 2.4.3 |
+| [Ptex](https://github.com/wdas/ptex) | 2.5.4 |
 | [RMSD](http://boscoh.com/code/) | 1.0 |
 | [Sobol generator](http://gruenschloss.org/) | 1.0 |
 | [stb](https://github.com/nothings/stb) | Commit 013ac3b: stb_image 2.30 and stb_image_write 1.16 |
 | [tinyformat](https://github.com/c42f/tinyformat) | 2.3.0 |
 | [zlib](https://www.zlib.net/) | 1.3.1 |
+| [Zstandard](https://github.com/facebook/zstd) | 1.5.7 |
 | [ZeroMQ (libzmq)](https://github.com/zeromq/libzmq) | 4.3.5 |

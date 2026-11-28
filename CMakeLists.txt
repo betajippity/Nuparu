@@ -84,6 +84,9 @@ foreach(dependency jsoncpp glfw zlib Imath openexr libdeflate)
         message(FATAL_ERROR "${dependency} submodule is missing. Run: git submodule update --init --recursive")
     endif()
 endforeach()
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/zstd/build/cmake/CMakeLists.txt")
+    message(FATAL_ERROR "zstd submodule is missing. Run: git submodule update --init --recursive")
+endif()
 if(NUPARU_BUILD_EMBREE AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/embree/CMakeLists.txt")
     message(FATAL_ERROR "Embree submodule is missing. Run: git submodule update --init --recursive")
 endif()
@@ -133,8 +136,8 @@ if(NUPARU_BUILD_BLOSC AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/blosc/CMa
     message(FATAL_ERROR "Blosc submodule is missing. Run: git submodule update --init --recursive")
 endif()
 if(NUPARU_BUILD_OPENVDB)
-    if(NOT NUPARU_BUILD_BLOSC OR NOT NUPARU_BUILD_TBB OR NOT NUPARU_BUILD_BOOST)
-        message(FATAL_ERROR "OpenVDB requires NUPARU_BUILD_BLOSC=ON, NUPARU_BUILD_TBB=ON and NUPARU_BUILD_BOOST=ON")
+    if(NOT NUPARU_BUILD_TBB)
+        message(FATAL_ERROR "OpenVDB requires NUPARU_BUILD_TBB=ON")
     endif()
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/openvdb/CMakeLists.txt")
         message(FATAL_ERROR "OpenVDB submodule is missing. Run: git submodule update --init --recursive")
@@ -164,9 +167,8 @@ if(NUPARU_BUILD_BOOST)
 endif()
 
 set(NUPARU_STAGE_DIR "${CMAKE_CURRENT_BINARY_DIR}/stage")
-# OpenEXR adjusts libdeflate's symbol visibility in its source tree. Use a
-# build-local copy so configuring it cannot modify the pinned submodule.
-set(nuparu_copied_sources libdeflate zlib)
+# zlib's build modifies its source tree; use a build-local copy.
+set(nuparu_copied_sources zlib)
 if(NUPARU_BUILD_PTEX)
     list(APPEND nuparu_copied_sources ptex)
 endif()
@@ -322,11 +324,53 @@ ExternalProject_Add(nuparu-zlib
     LIST_SEPARATOR |
 )
 
+ExternalProject_Add(nuparu-zstd
+    SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/zstd"
+    SOURCE_SUBDIR build/cmake
+    DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
+    CMAKE_ARGS
+        -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/zstd
+        -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
+        -DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}
+        ${NUPARU_COMMON_ARGS}
+        -DZSTD_BUILD_STATIC:BOOL=ON -DZSTD_BUILD_SHARED:BOOL=OFF
+        -DZSTD_BUILD_PROGRAMS:BOOL=OFF -DZSTD_BUILD_TESTS:BOOL=OFF
+        -DZSTD_BUILD_CONTRIB:BOOL=OFF
+    LIST_SEPARATOR |
+)
+ExternalProject_Add(nuparu-libdeflate
+    SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/libdeflate"
+    DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
+    CMAKE_ARGS
+        -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/libdeflate
+        -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
+        ${NUPARU_COMMON_ARGS}
+        -DLIBDEFLATE_BUILD_STATIC_LIB:BOOL=ON -DLIBDEFLATE_BUILD_SHARED_LIB:BOOL=OFF
+        -DLIBDEFLATE_BUILD_GZIP:BOOL=OFF -DLIBDEFLATE_BUILD_TESTS:BOOL=OFF
+    LIST_SEPARATOR |
+)
+ExternalProject_Add_Step(nuparu-libdeflate install-license
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/libdeflate/share/licenses/libdeflate
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/COPYING ${NUPARU_STAGE_DIR}/libdeflate/share/licenses/libdeflate/COPYING
+    DEPENDEES install
+)
+ExternalProject_Add_Step(nuparu-zstd install-license
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/zstd/share/licenses/zstd
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/LICENSE ${NUPARU_STAGE_DIR}/zstd/share/licenses/zstd/LICENSE
+    DEPENDEES install
+)
+if(WIN32)
+    set(nuparu_zstd_name "zstd_static.lib")
+else()
+    set(nuparu_zstd_name "libzstd.a")
+endif()
+set(nuparu_zstd_archive "${NUPARU_STAGE_DIR}/zstd/lib/${nuparu_zstd_name}")
+
 if(NUPARU_BUILD_BLOSC)
     ExternalProject_Add(nuparu-blosc
         SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/blosc"
         DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
-        DEPENDS nuparu-zlib
+        DEPENDS nuparu-zlib nuparu-zstd
         CMAKE_ARGS
             -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/blosc
             -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
@@ -338,15 +382,17 @@ if(NUPARU_BUILD_BLOSC)
             -DBUILD_STATIC:BOOL=ON -DBUILD_SHARED:BOOL=OFF -DBUILD_TESTS:BOOL=OFF
             -DBUILD_FUZZERS:BOOL=OFF -DBUILD_BENCHMARKS:BOOL=OFF
             -DDEACTIVATE_AVX2:BOOL=ON -DDEACTIVATE_SNAPPY:BOOL=ON
-            -DPREFER_EXTERNAL_ZLIB:BOOL=ON
+            -DPREFER_EXTERNAL_ZLIB:BOOL=ON -DPREFER_EXTERNAL_ZSTD:BOOL=ON
             -DZLIB_INCLUDE_DIR:PATH=${NUPARU_STAGE_DIR}/zlib/include
             -DZLIB_LIBRARY:FILEPATH=${NUPARU_STAGE_DIR}/zlib/lib/${nuparu_zlib_package_name}
+            -DZSTD_INCLUDE_DIR:PATH=${NUPARU_STAGE_DIR}/zstd/include
+            -DZSTD_LIBRARY:FILEPATH=${nuparu_zstd_archive}
         LIST_SEPARATOR |
     )
     ExternalProject_Add_Step(nuparu-blosc install-license
         COMMAND ${CMAKE_COMMAND} "-DBLOSC_CACHE=<BINARY_DIR>/CMakeCache.txt"
             "-DBLOSC_STAGE=${NUPARU_STAGE_DIR}/blosc" "-DSTAGE_DIR=${NUPARU_STAGE_DIR}"
-            "-DZLIB_NAME=${nuparu_zlib_package_name}" "-DSYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
+            "-DZLIB_NAME=${nuparu_zlib_package_name}" "-DZSTD_NAME=${nuparu_zstd_name}" "-DSYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/prepare-blosc.cmake"
         COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/blosc/share/licenses/blosc
         COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/blosc/lib/cmake/NuparuBlosc
@@ -473,15 +519,16 @@ if(NUPARU_BUILD_PTEX)
     ExternalProject_Add(nuparu-ptex
         SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/sources/ptex"
         DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
-        DEPENDS nuparu-zlib
+        DEPENDS nuparu-zlib nuparu-libdeflate
         CMAKE_ARGS
             -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/ptex
             -DCMAKE_INSTALL_INCLUDEDIR:STRING=include/ptex
             -DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}
             ${NUPARU_COMMON_ARGS}
-            -DCMAKE_CXX_STANDARD:STRING=17 -DPTEX_VER:STRING=v2.4.3
-            -DPTEX_SHA:STRING=4aa2c35 -DPTEX_BUILD_STATIC_LIBS:BOOL=ON
+            -DCMAKE_CXX_STANDARD:STRING=17 -DPTEX_VER:STRING=v2.5.4
+            -DPTEX_SHA:STRING=4278749 -DPTEX_BUILD_STATIC_LIBS:BOOL=ON
             -DPTEX_BUILD_SHARED_LIBS:BOOL=OFF -DPTEX_BUILD_DOCS:BOOL=OFF
+            -Dlibdeflate_DIR:PATH=${NUPARU_STAGE_DIR}/libdeflate/lib/cmake/libdeflate
             -DZLIB_INCLUDE_DIR:PATH=${NUPARU_STAGE_DIR}/zlib/include
             -DZLIB_LIBRARY:FILEPATH=${NUPARU_STAGE_DIR}/zlib/lib/${nuparu_zlib_package_name}
         LIST_SEPARATOR |
@@ -490,6 +537,7 @@ if(NUPARU_BUILD_PTEX)
         COMMAND ${CMAKE_COMMAND} "-DPTEX_ROOT=${NUPARU_STAGE_DIR}/ptex" "-DPTEX_CACHE=<BINARY_DIR>/CMakeCache.txt"
             "-DEXPECTED_ZLIB_INCLUDE=${NUPARU_STAGE_DIR}/zlib/include"
             "-DEXPECTED_ZLIB_LIBRARY=${NUPARU_STAGE_DIR}/zlib/lib/${nuparu_zlib_package_name}"
+            "-DEXPECTED_LIBDEFLATE_DIR=${NUPARU_STAGE_DIR}/libdeflate/lib/cmake/libdeflate"
             "-DPTEX_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/prepare-ptex.cmake"
         COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/ptex/share/licenses/ptex
@@ -608,7 +656,7 @@ ExternalProject_Add_Step(nuparu-Imath install-license
 ExternalProject_Add(nuparu-openexr
     SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/openexr"
     DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
-    DEPENDS nuparu-Imath nuparu-zlib
+    DEPENDS nuparu-Imath nuparu-zlib nuparu-zstd nuparu-libdeflate
     CMAKE_ARGS
         -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/openexr
         -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
@@ -616,9 +664,11 @@ ExternalProject_Add(nuparu-openexr
         ${NUPARU_COMMON_ARGS}
         -DImath_DIR:PATH=${NUPARU_STAGE_DIR}/Imath/lib/cmake/Imath
         -DCMAKE_DISABLE_FIND_PACKAGE_Imath:BOOL=OFF
-        -DOPENEXR_FORCE_INTERNAL_DEFLATE:BOOL=ON
-        -DFETCHCONTENT_SOURCE_DIR_DEFLATE:PATH=${CMAKE_CURRENT_BINARY_DIR}/sources/libdeflate
-        -DFETCHCONTENT_FULLY_DISCONNECTED:BOOL=ON
+        -DOPENEXR_FORCE_INTERNAL_DEFLATE:BOOL=OFF
+        -Dlibdeflate_DIR:PATH=${NUPARU_STAGE_DIR}/libdeflate/lib/cmake/libdeflate
+        -DOPENEXR_FORCE_INTERNAL_OPENJPH:BOOL=ON
+        -Dzstd_DIR:PATH=${NUPARU_STAGE_DIR}/zstd/lib/cmake/zstd
+        -DOPENEXR_FORCE_INTERNAL_ZSTD:BOOL=OFF
         -DBUILD_TESTING:BOOL=OFF -DOPENEXR_BUILD_TOOLS:BOOL=OFF
         -DOPENEXR_BUILD_EXAMPLES:BOOL=OFF -DOPENEXR_INSTALL_PKG_CONFIG:BOOL=OFF
         -DOPENEXR_LIB_SUFFIX:STRING=
@@ -628,14 +678,17 @@ ExternalProject_Add_Step(nuparu-openexr verify-imath
     COMMAND ${CMAKE_COMMAND}
         "-DOPENEXR_CACHE=<BINARY_DIR>/CMakeCache.txt"
         "-DEXPECTED_IMATH_DIR=${NUPARU_STAGE_DIR}/Imath/lib/cmake/Imath"
+        "-DEXPECTED_LIBDEFLATE_DIR=${NUPARU_STAGE_DIR}/libdeflate/lib/cmake/libdeflate"
+        "-DEXPECTED_ZSTD_DIR=${NUPARU_STAGE_DIR}/zstd/lib/cmake/zstd"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/verify-imath.cmake"
     DEPENDEES configure
     DEPENDERS build
 )
 ExternalProject_Add_Step(nuparu-openexr install-license
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/openexr/share/licenses/openexr ${NUPARU_STAGE_DIR}/openexr/share/licenses/libdeflate
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/openexr/share/licenses/openexr
     COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/LICENSE.md ${NUPARU_STAGE_DIR}/openexr/share/licenses/openexr/LICENSE.md
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/deps/libdeflate/COPYING ${NUPARU_STAGE_DIR}/openexr/share/licenses/libdeflate/COPYING
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/openexr/share/licenses/openjph
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/external/OpenJPH/LICENSE ${NUPARU_STAGE_DIR}/openexr/share/licenses/openjph/LICENSE
     DEPENDEES install
 )
 
@@ -793,7 +846,7 @@ if(NUPARU_BUILD_OPENVDB)
     ExternalProject_Add(nuparu-openvdb
         SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/openvdb"
         DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
-        DEPENDS nuparu-blosc nuparu-zlib nuparu-Imath nuparu-boost nuparu-tbb
+        DEPENDS nuparu-zlib nuparu-zstd nuparu-Imath nuparu-tbb
         CMAKE_ARGS
             -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/openvdb
             -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
@@ -808,6 +861,8 @@ if(NUPARU_BUILD_OPENVDB)
             -DBlosc_LIBRARY_RELEASE:FILEPATH=${nuparu_blosc_archive}
             -DZLIB_INCLUDE_DIR:PATH=${NUPARU_STAGE_DIR}/zlib/include
             -DZLIB_LIBRARY:FILEPATH=${NUPARU_STAGE_DIR}/zlib/lib/${nuparu_zlib_package_name}
+            -DZstd_ROOT:PATH=${NUPARU_STAGE_DIR}/zstd
+            -Dzstd_DIR:PATH=${NUPARU_STAGE_DIR}/zstd/lib/cmake/zstd
             -DUSE_PKGCONFIG:BOOL=OFF -DUSE_STATIC_DEPENDENCIES:BOOL=OFF
             -DBLOSC_USE_STATIC_LIBS:BOOL=ON -DBoost_USE_STATIC_LIBS:BOOL=ON
             -DOPENVDB_CORE_SHARED:BOOL=OFF -DOPENVDB_CORE_STATIC:BOOL=ON
@@ -816,8 +871,8 @@ if(NUPARU_BUILD_OPENVDB)
             -DOPENVDB_BUILD_NANOVDB:BOOL=ON -DNANOVDB_BUILD_TOOLS:BOOL=OFF
             -DNANOVDB_BUILD_EXAMPLES:BOOL=OFF -DNANOVDB_BUILD_UNITTESTS:BOOL=OFF
             -DNANOVDB_USE_CUDA:BOOL=${NUPARU_NANOVDB_CUDA} ${nuparu_nanovdb_cuda_args}
-            -DUSE_EXPLICIT_INSTANTIATION:BOOL=OFF -DOPENVDB_USE_DELAYED_LOADING:BOOL=ON
-            -DUSE_BLOSC:BOOL=ON -DUSE_ZLIB:BOOL=ON -DUSE_IMATH_HALF:BOOL=ON
+            -DUSE_EXPLICIT_INSTANTIATION:BOOL=OFF
+            -DUSE_ZSTD:BOOL=ON -DUSE_ZLIB:BOOL=ON -DUSE_IMATH_HALF:BOOL=ON
             -DUSE_EXR:BOOL=OFF -DUSE_CCACHE:BOOL=OFF -DOPENVDB_ENABLE_UNINSTALL:BOOL=OFF
         LIST_SEPARATOR |
     )
@@ -825,6 +880,9 @@ if(NUPARU_BUILD_OPENVDB)
         COMMAND ${CMAKE_COMMAND} "-DVDB_CACHE=<BINARY_DIR>/CMakeCache.txt" "-DSTAGE_DIR=${NUPARU_STAGE_DIR}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/verify-openvdb.cmake"
         COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/openvdb/share/licenses/openvdb
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/openvdb/share/licenses/openvdb-blosc
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/ext/blosc/openvdb/ext/blosc/LICENSE.txt ${NUPARU_STAGE_DIR}/openvdb/share/licenses/openvdb-blosc/LICENSE.txt
+        COMMAND ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/ext/blosc/openvdb/ext/blosc/LICENSES ${NUPARU_STAGE_DIR}/openvdb/share/licenses/openvdb-blosc
         COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/openvdb/lib/cmake/NuparuVDB
         COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/LICENSE ${NUPARU_STAGE_DIR}/openvdb/share/licenses/openvdb/LICENSE
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_BINARY_DIR}/NuparuVDBConfig.cmake ${NUPARU_STAGE_DIR}/openvdb/lib/cmake/NuparuVDB/NuparuVDBConfig.cmake
