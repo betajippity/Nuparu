@@ -8,7 +8,7 @@ else()
     set(tbb_dir "${TEST_DIR}/package/lib/cmake/NuparuTBB")
 endif()
 execute_process(COMMAND "${CMAKE_COMMAND}" -S "${TEST_SOURCE_DIR}" -B "${TEST_DIR}/build"
-    -G "${TEST_GENERATOR}" "-Dembree_DIR=${TEST_DIR}/package/lib/cmake/embree-4.4.0"
+    -G "${TEST_GENERATOR}" "-Dembree_DIR=${TEST_DIR}/package/lib/cmake/embree-4.5.0"
     "-DTBB_DIR=${tbb_dir}" "-DNUPARU_TBB_ROOT=${NUPARU_TBB_ROOT}"
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded RESULT_VARIABLE result)
 if(NOT result EQUAL 0)

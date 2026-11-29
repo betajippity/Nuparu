@@ -43,8 +43,7 @@ ISPC and the GLEW release archive are downloaded and verified.
 ## Windows
 
 Use the corresponding x64 or ARM64 native Visual Studio developer prompt.
-ARM64 additionally needs the Visual Studio clang-cl tools for Embree; its
-x64 ISPC executable runs under emulation. The example below selects CUDA
+On ARM64, the x64 ISPC executable runs under emulation. The example below selects CUDA
 13.5 and GPU architecture 75; adjust these for your toolkit and GPU. To
 build without the OpenSubdiv GPU backends, replace the GPU and CUDA options
 with `-DNUPARU_OPENSUBDIV_GPU=OFF`. From the Nuparu checkout:
@@ -78,7 +77,7 @@ Wherever relevant, Nuparu generally follows the latest [VFX Reference Platform](
 | [cereal](https://uscilab.github.io/cereal/) | 1.3.2, with custom compatibility patch |
 | [cppzmq](https://github.com/zeromq/cppzmq) | 4.10.0 |
 | [cpuinfo](https://github.com/pytorch/cpuinfo) | Commit e4cadd02 |
-| [Embree](https://embree.github.io/) | 4.4.0 |
+| [Embree](https://embree.github.io/) | 4.5.0 |
 | [GLEW](https://github.com/nigels-com/glew) | 2.2.0 |
 | [GLFW](http://www.glfw.org/) | 3.4 |
 | [GLM](http://glm.g-truc.net/) | 1.0.1 |

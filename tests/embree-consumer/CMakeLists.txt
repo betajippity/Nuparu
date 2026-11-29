@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(NuparuEmbreeConsumer LANGUAGES CXX)
-find_package(embree 4.4.0 EXACT CONFIG REQUIRED)
+find_package(embree 4.5.0 EXACT CONFIG REQUIRED)
 if(NOT EMBREE_STATIC_LIB OR NOT EMBREE_MAX_INSTANCE_LEVEL_COUNT EQUAL 16)
     message(FATAL_ERROR "Expected static Embree with 16 instance levels")
 endif()

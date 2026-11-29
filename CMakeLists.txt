@@ -42,7 +42,6 @@ set(NUPARU_ISPC_EXECUTABLE "" CACHE FILEPATH "Optional override for the ISPC com
 set(NUPARU_ISPC_ARCHIVE "" CACHE FILEPATH "Optional local ISPC 1.32.0 release archive")
 set(NUPARU_ISPC_CACHE_DIR "${CMAKE_BINARY_DIR}/ispc-cache" CACHE PATH "Cache for downloaded ISPC tools")
 option(NUPARU_ISPC_AUTO_DOWNLOAD "Download the pinned ISPC tool when Embree is enabled" ON)
-set(NUPARU_EMBREE_CLANG_CL "" CACHE FILEPATH "Windows ARM64 clang-cl executable for Embree")
 
 if(NOT APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT WIN32)
     message(FATAL_ERROR "The Nuparu dependency build supports macOS, Linux and Windows")
@@ -58,7 +57,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 if(WIN32)
     if(NOT MSVC OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-        message(FATAL_ERROR "The Windows Nuparu package requires the MSVC compiler; clang-cl is used separately for ARM64 Embree")
+        message(FATAL_ERROR "The Windows Nuparu package requires the MSVC compiler")
     endif()
     if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
         message(FATAL_ERROR "The Windows Nuparu pilot currently supports Release builds only")
@@ -696,14 +695,17 @@ if(NUPARU_BUILD_EMBREE)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/NuparuTBBExpected.cmake"
         "set(NUPARU_EMBREE_TBB_VERSION \"${embree_tbb_version}\")\nset(NUPARU_EMBREE_ISPC_VERSION \"${ispc_version}\")\nset(NUPARU_EMBREE_TBB_KIND \"${embree_tbb_kind}\")\n")
     message(STATUS "Embree pilot: ${embree_arch}, ISPC ${ispc_version}, ${embree_tbb_kind} TBB ${embree_tbb_version}")
-    if(NOT EXISTS "${CMAKE_CURRENT_BINARY_DIR}/sources/embree/CMakeLists.txt")
+    # Keep the build-local source and binary trees versioned so a reconfigure
+    # after upgrading Embree cannot silently reuse an older checkout or cache.
+    set(embree_source_dir "${CMAKE_CURRENT_BINARY_DIR}/sources/embree-4.5.0")
+    if(NOT EXISTS "${embree_source_dir}/CMakeLists.txt")
         file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/deps/embree/"
-            DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/sources/embree" PATTERN ".git" EXCLUDE)
+            DESTINATION "${embree_source_dir}" PATTERN ".git" EXCLUDE)
     endif()
     if(NUPARU_BUILD_TBB)
         # Upstream's dependency lookup otherwise requires tbbmalloc_proxy,
         # which oneTBB does not build on Windows ARM64.
-        set(embree_config_template "${CMAKE_CURRENT_BINARY_DIR}/sources/embree/common/cmake/embree-config.cmake")
+        set(embree_config_template "${embree_source_dir}/common/cmake/embree-config.cmake")
         file(READ "${embree_config_template}" embree_config_contents)
         string(REPLACE "FIND_DEPENDENCY(TBB)" "FIND_DEPENDENCY(TBB COMPONENTS tbb)" patched_embree_config "${embree_config_contents}")
         if(NOT patched_embree_config MATCHES "FIND_DEPENDENCY\\(TBB COMPONENTS tbb\\)")
@@ -717,19 +719,9 @@ if(NUPARU_BUILD_EMBREE)
         -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
         -DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER})
     if(WIN32 AND embree_arch STREQUAL "ARM64")
-        if(NUPARU_EMBREE_CLANG_CL)
-            set(embree_clang_cl "${NUPARU_EMBREE_CLANG_CL}")
-        else()
-            find_program(embree_clang_cl NAMES clang-cl REQUIRED)
-        endif()
-        set(embree_compiler_args
-            -DCMAKE_C_COMPILER:FILEPATH=${embree_clang_cl}
-            -DCMAKE_CXX_COMPILER:FILEPATH=${embree_clang_cl}
-            -DCMAKE_C_FLAGS_INIT:STRING=--target=arm64-pc-windows-msvc
-            -DCMAKE_CXX_FLAGS_INIT:STRING=--target=arm64-pc-windows-msvc)
         # Embree detects ARM64 but its ISPC helper only matches lowercase names.
         # Patch the build-local source copy, leaving the submodule untouched.
-        set(ispc_cmake "${CMAKE_CURRENT_BINARY_DIR}/sources/embree/common/cmake/ispc.cmake")
+        set(ispc_cmake "${embree_source_dir}/common/cmake/ispc.cmake")
         file(READ "${ispc_cmake}" ispc_cmake_contents)
         string(REPLACE "MATCHES \"arm64|aarch64\"" "MATCHES \"arm64|aarch64|ARM64\"" patched_ispc_cmake "${ispc_cmake_contents}")
         if(NOT patched_ispc_cmake MATCHES "arm64\\|aarch64\\|ARM64")
@@ -738,11 +730,10 @@ if(NUPARU_BUILD_EMBREE)
         if(NOT patched_ispc_cmake STREQUAL ispc_cmake_contents)
             file(WRITE "${ispc_cmake}" "${patched_ispc_cmake}")
         endif()
-        include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/PatchEmbreeWinArm64.cmake")
-        nuparu_patch_embree_win_arm64("${CMAKE_CURRENT_BINARY_DIR}/sources/embree/common/simd/arm/sse2neon.h")
     endif()
     ExternalProject_Add(nuparu-embree
-        SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/sources/embree"
+        SOURCE_DIR "${embree_source_dir}"
+        BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/build/embree-4.5.0"
         DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
         DEPENDS ${nuparu_tbb_dependency}
         CMAKE_ARGS
@@ -758,6 +749,10 @@ if(NUPARU_BUILD_EMBREE)
             -DNUPARU_TBB_ROOT:PATH=${NUPARU_TBB_ROOT}
             -DTBB_DIR:PATH=${embree_tbb_dir}
         LIST_SEPARATOR |
+    )
+    ExternalProject_Add_Step(nuparu-embree clean-stage
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${NUPARU_STAGE_DIR}/embree"
+        DEPENDEES build DEPENDERS install ALWAYS TRUE
     )
     ExternalProject_Add_Step(nuparu-embree install-adapter
         COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/embree/lib/cmake/NuparuTBB ${NUPARU_STAGE_DIR}/embree/share/licenses/embree
@@ -927,17 +922,6 @@ add_test(NAME ispc-release-selection
 add_test(NAME embree-isa-selection
     COMMAND ${CMAKE_COMMAND} "-DISA_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbreeISA.cmake"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/embree-isa.cmake")
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/embree/common/simd/arm/sse2neon.h")
-    add_test(NAME embree-win-arm64-patch
-        COMMAND ${CMAKE_COMMAND}
-            "-DPATCH_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/cmake/PatchEmbreeWinArm64.cmake"
-            "-DEMBREE_HEADER=${CMAKE_CURRENT_SOURCE_DIR}/deps/embree/common/simd/arm/sse2neon.h"
-            "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/test-embree-win-arm64-patch"
-            "-DTEST_GENERATOR=${CMAKE_GENERATOR}"
-            "-DTEST_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
-            "-DTEST_EXECUTABLE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/embree-win-arm64-patch.cmake")
-endif()
 add_test(NAME tbb-windows-adapter
     COMMAND ${CMAKE_COMMAND}
         "-DTBB_CONFIG=${CMAKE_CURRENT_SOURCE_DIR}/cmake/NuparuTBB/TBBConfig.cmake"
