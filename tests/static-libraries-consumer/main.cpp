@@ -6,6 +6,9 @@
 #if !defined(GLEW_STATIC) || !defined(ZMQ_STATIC) || !defined(ZMQ_BUILD_DRAFT_API)
 #error "Static GLEW and draft-enabled static ZeroMQ definitions must propagate to consumers"
 #endif
+#if CPPZMQ_VERSION_MAJOR != 4 || CPPZMQ_VERSION_MINOR != 11 || CPPZMQ_VERSION_PATCH != 0
+#error "Expected cppzmq 4.11.0 headers"
+#endif
 
 int main() {
     const GLubyte* version = glewGetString(GLEW_VERSION);

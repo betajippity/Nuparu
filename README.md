@@ -75,8 +75,8 @@ Wherever relevant, Nuparu generally follows the latest [VFX Reference Platform](
 |---|---:|
 | [Boost](https://github.com/boostorg/boost) | 1.92.0, selected subset |
 | [cereal](https://uscilab.github.io/cereal/) | 1.3.2, with custom compatibility patch |
-| [cppzmq](https://github.com/zeromq/cppzmq) | 4.10.0 |
-| [cpuinfo](https://github.com/pytorch/cpuinfo) | Commit e4cadd02 |
+| [cppzmq](https://github.com/zeromq/cppzmq) | 4.11.0 |
+| [cpuinfo](https://github.com/pytorch/cpuinfo) | Commit 58610d0f |
 | [Embree](https://embree.github.io/) | 4.5.0 |
 | [GLEW](https://github.com/nigels-com/glew) | 2.3.1 |
 | [GLFW](http://www.glfw.org/) | 3.5.1 |
@@ -96,7 +96,7 @@ Wherever relevant, Nuparu generally follows the latest [VFX Reference Platform](
 | [Ptex](https://github.com/wdas/ptex) | 2.5.4 |
 | [RMSD](http://boscoh.com/code/) | 1.0 |
 | [Sobol generator](http://gruenschloss.org/) | 1.0 |
-| [stb](https://github.com/nothings/stb) | Commit 013ac3b: stb_image 2.30 and stb_image_write 1.16 |
+| [stb](https://github.com/nothings/stb) | Commit 6b5799ba: stb_image 2.34 and stb_image_write 1.19 |
 | [tinyformat](https://github.com/c42f/tinyformat) | 2.3.0 |
 | [zlib](https://www.zlib.net/) | 1.4 |
 | [Zstandard](https://github.com/facebook/zstd) | 1.5.7 |
