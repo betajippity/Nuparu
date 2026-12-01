@@ -10,6 +10,10 @@
 #include <memory>
 #include <sstream>
 
+#if GLM_VERSION_MAJOR != 1 || GLM_VERSION_MINOR != 0 || GLM_VERSION_PATCH != 3
+#error "Expected GLM 1.0.3 headers"
+#endif
+
 int main() {
     glm::mat4 matrix(1.0f);
     if ((matrix * glm::vec4(1, 2, 3, 1)).y != 2.0f) return 1;

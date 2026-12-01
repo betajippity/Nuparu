@@ -16,7 +16,7 @@ option(NUPARU_BUILD_CPUINFO "Build static cpuinfo" OFF)
 option(NUPARU_BUILD_ZMQ "Build static ZeroMQ and install cppzmq" OFF)
 option(NUPARU_BUILD_HEADERS "Package GLM, stb, tinyformat and cereal headers" OFF)
 option(NUPARU_BUILD_SOURCES "Package ImGui, imnodes, RMSD and Sobol sources" OFF)
-set(NUPARU_GLEW_ARCHIVE "" CACHE FILEPATH "Optional local GLEW 2.2.0 release archive")
+set(NUPARU_GLEW_ARCHIVE "" CACHE FILEPATH "Optional local GLEW 2.3.1 release archive")
 option(NUPARU_BUILD_OPENVDB "Build OpenVDB and NanoVDB" OFF)
 option(NUPARU_NANOVDB_CUDA "Enable CUDA support in the NanoVDB build" OFF)
 option(NUPARU_BUILD_OPENSUBDIV "Build the OpenSubdiv pilot" OFF)
@@ -154,8 +154,14 @@ if(NUPARU_BUILD_BOOST)
 endif()
 
 set(NUPARU_STAGE_DIR "${CMAKE_CURRENT_BINARY_DIR}/stage")
-# zlib's build modifies its source tree; use a build-local copy.
-set(nuparu_copied_sources zlib)
+# zlib's build modifies its source tree. Version its local source and build
+# directories so upgrading an existing build cannot reuse the previous release.
+set(nuparu_zlib_source "${CMAKE_CURRENT_BINARY_DIR}/sources/zlib-1.4")
+if(NOT EXISTS "${nuparu_zlib_source}/CMakeLists.txt")
+    file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/deps/zlib/" DESTINATION "${nuparu_zlib_source}"
+        PATTERN ".git" EXCLUDE PATTERN "zconf.h.included" EXCLUDE)
+endif()
+set(nuparu_copied_sources)
 if(NUPARU_BUILD_PTEX)
     list(APPEND nuparu_copied_sources ptex)
 endif()
@@ -182,7 +188,7 @@ if(WIN32)
     set(nuparu_jsoncpp_windows_args -DJSONCPP_STATIC_WINDOWS_RUNTIME:BOOL=ON)
     set(nuparu_glfw_windows_args -DUSE_MSVC_RUNTIME_LIBRARY_DLL:BOOL=OFF)
     set(nuparu_embree_windows_args -DEMBREE_STATIC_RUNTIME:BOOL=ON)
-    set(nuparu_zlib_build_name zlibstatic.lib)
+    set(nuparu_zlib_build_name libzs.lib)
     set(nuparu_zlib_package_name z.lib)
 else()
     set(nuparu_zlib_build_name libz.a)
@@ -297,13 +303,15 @@ ExternalProject_Add_Step(nuparu-glfw install-license
 )
 
 ExternalProject_Add(nuparu-zlib
-    SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/sources/zlib"
+    SOURCE_DIR "${nuparu_zlib_source}"
+    BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/build/zlib-1.4"
     DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
     CMAKE_ARGS
         -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/zlib
         -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
         ${NUPARU_COMMON_ARGS}
-        -DZLIB_BUILD_EXAMPLES:BOOL=OFF
+        -DZLIB_BUILD_TESTING:BOOL=OFF -DZLIB_BUILD_SHARED:BOOL=OFF
+        -DZLIB_BUILD_STATIC:BOOL=ON
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target zlibstatic
     INSTALL_COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/zlib/include ${NUPARU_STAGE_DIR}/zlib/lib ${NUPARU_STAGE_DIR}/zlib/share/licenses/zlib
     COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/zlib.h <BINARY_DIR>/zconf.h ${NUPARU_STAGE_DIR}/zlib/include
@@ -351,11 +359,11 @@ if(NUPARU_BUILD_GLEW)
     if(NUPARU_GLEW_ARCHIVE)
         set(nuparu_glew_url "${NUPARU_GLEW_ARCHIVE}")
     else()
-        set(nuparu_glew_url "https://github.com/nigels-com/glew/releases/download/glew-2.2.0/glew-2.2.0.tgz")
+        set(nuparu_glew_url "https://github.com/nigels-com/glew/releases/download/glew-2.3.1/glew-2.3.1.tgz")
     endif()
     ExternalProject_Add(nuparu-glew
         URL "${nuparu_glew_url}"
-        URL_HASH SHA256=d4fc82893cfb00109578d0a1a2337fb8ca335b3ceccf97b97e5cc7f08e4353e1
+        URL_HASH SHA256=b64790f94b926acd7e8f84c5d6000a86cb43967bd1e688b03089079799c9e889
         SOURCE_SUBDIR build/cmake
         UPDATE_COMMAND "" BUILD_ALWAYS TRUE
         CMAKE_ARGS -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/glew

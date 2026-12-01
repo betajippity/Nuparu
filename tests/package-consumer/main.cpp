@@ -1,10 +1,17 @@
 #include <OpenEXR/ImfRgbaFile.h>
+#include <GLFW/glfw3.h>
+#include <json/json.h>
 #include <zlib.h>
 
 #include <cstring>
 #include <vector>
 
 int main() {
+    if (std::strcmp(ZLIB_VERSION, "1.4") != 0 || std::strcmp(zlibVersion(), "1.4") != 0) return 3;
+    int glfwMajor, glfwMinor, glfwRevision;
+    glfwGetVersion(&glfwMajor, &glfwMinor, &glfwRevision);
+    if (glfwMajor != 3 || glfwMinor != 5 || glfwRevision != 1 ||
+        std::strcmp(Json::version(), "1.9.8") != 0) return 4;
     const char original[] = "Nuparu dependency package round trip";
     unsigned char compressed[128], restored[128];
     uLongf compressedSize = sizeof(compressed), restoredSize = sizeof(restored);

@@ -9,7 +9,7 @@
 
 int main() {
     const GLubyte* version = glewGetString(GLEW_VERSION);
-    if (!version || std::strcmp(reinterpret_cast<const char*>(version), "2.2.0") != 0) return 1;
+    if (!version || std::strcmp(reinterpret_cast<const char*>(version), "2.3.1") != 0) return 1;
     if (!cpuinfo_initialize() || cpuinfo_get_processors_count() == 0) return 2;
     if (!zmq_has("draft") || zmq_has("curve") || zmq_has("WS") || zmq_has("WSS")) return 5;
     zmq::context_t context(1);

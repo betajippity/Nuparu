@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
-project(NuparuPartio VERSION 1.19.0 LANGUAGES CXX)
+project(NuparuPartio VERSION 1.20.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
-# Partio 1.19.0's top-level build requires Python, GLUT and its tools even
+# Partio's top-level build requires Python, GLUT and its tools even
 # for a library-only build. Mirror its src/lib target without those extras.
 find_package(Threads REQUIRED)
 find_package(ZLIB REQUIRED)

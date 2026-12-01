@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
 project(NuparuPartioConsumer LANGUAGES CXX)
-find_package(Partio 1.19.0 EXACT CONFIG REQUIRED)
+find_package(Partio 1.20.0 EXACT CONFIG REQUIRED)
 add_executable(partio-consumer main.cpp)
 target_link_libraries(partio-consumer PRIVATE Partio::partio)
