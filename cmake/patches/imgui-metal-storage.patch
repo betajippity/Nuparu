@@ -1,0 +1,11 @@
+--- a/imgui/imgui_impl_metal.mm
++++ b/imgui/imgui_impl_metal.mm
+@@ -362,6 +362,7 @@
+                                                                                                  mipmapped:NO];
+         textureDescriptor.usage = MTLTextureUsageShaderRead;
+-    #if TARGET_OS_OSX || TARGET_OS_MACCATALYST
++    #if (TARGET_OS_OSX || TARGET_OS_MACCATALYST) && !defined(__arm64__) && \
++        (!defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) || __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 270000)
+         textureDescriptor.storageMode = MTLStorageModeManaged;
+     #else
+         textureDescriptor.storageMode = MTLStorageModeShared;

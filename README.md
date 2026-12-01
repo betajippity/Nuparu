@@ -40,6 +40,9 @@ and a suitable `-DCMAKE_OSX_DEPLOYMENT_TARGET`. Universal Embree packages
 are not supported. Linux requires the GLFW/X11 and OpenGL development packages.
 ISPC and the GLEW release archive are downloaded and verified.
 
+The packaged Dear ImGui Metal backend uses shared texture storage on Apple
+Silicon and retains managed storage on supported Intel macOS builds.
+
 ## Windows
 
 Use the corresponding x64 or ARM64 native Visual Studio developer prompt.
