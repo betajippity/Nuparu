@@ -81,8 +81,8 @@ Wherever relevant, Nuparu generally follows the latest [VFX Reference Platform](
 | [GLEW](https://github.com/nigels-com/glew) | 2.3.1 |
 | [GLFW](http://www.glfw.org/) | 3.5.1 |
 | [GLM](http://glm.g-truc.net/) | 1.0.3 |
-| [Dear ImGui](https://github.com/ocornut/imgui) | 1.92.0 docking |
-| [imnodes](https://github.com/Nelarius/imnodes) | 0.5, with custom compatibility patch |
+| [Dear ImGui](https://github.com/ocornut/imgui) | 1.93.1 docking |
+| [imnodes](https://github.com/Nelarius/imnodes) | Commit 2d0c280b, with package include-path patch |
 | [Imath](https://github.com/AcademySoftwareFoundation/Imath) | 3.2.3 |
 | [jsoncpp](https://github.com/open-source-parsers/jsoncpp) | 1.9.8 |
 | [libdeflate](https://github.com/ebiggers/libdeflate) | 1.26 |

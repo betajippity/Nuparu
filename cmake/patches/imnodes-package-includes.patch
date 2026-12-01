@@ -1,0 +1,23 @@
+--- a/imnodes/imnodes.h
++++ b/imnodes/imnodes.h
+@@ -1,7 +1,7 @@
+ #pragma once
+ 
+ #include <stddef.h>
+-#include <imgui.h>
++#include <imgui/imgui.h>
+ 
+ #ifdef IMNODES_USER_CONFIG
+ #include IMNODES_USER_CONFIG
+--- a/imnodes/imnodes_internal.h
++++ b/imnodes/imnodes_internal.h
+@@ -1,7 +1,7 @@
+ #pragma once
+ 
+ #define IMGUI_DEFINE_MATH_OPERATORS
+-#include <imgui.h>
+-#include <imgui_internal.h>
++#include <imgui/imgui.h>
++#include <imgui/imgui_internal.h>
+ 
+ #include "imnodes.h"
