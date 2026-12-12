@@ -1,3 +1,5 @@
+#define ASIO_STANDALONE
+#include <asio.hpp>
 #include <glm/glm.hpp>
 #include <cereal/archives/json.hpp>
 #include <cereal/types/memory.hpp>
@@ -12,6 +14,10 @@
 
 #if GLM_VERSION_MAJOR != 1 || GLM_VERSION_MINOR != 0 || GLM_VERSION_PATCH != 3
 #error "Expected GLM 1.0.3 headers"
+#endif
+
+#if ASIO_VERSION != 103802
+#error "Expected standalone Asio 1.38.2 headers"
 #endif
 
 int main() {
@@ -42,5 +48,11 @@ int main() {
     unsigned char* image = stbi_load("headers-test.png", &width, &height, &channels, 3);
     bool ok = image && width == 2 && height == 1 && std::memcmp(image, pixels, sizeof(pixels)) == 0;
     stbi_image_free(image);
+    int asioRan = 0;
+    asio::io_context ioContext;
+    asio::post(ioContext, [&]() { asioRan = 1; });
+    ioContext.run();
+    if (asioRan != 1) return 6;
+
     return ok ? 0 : 5;
 }

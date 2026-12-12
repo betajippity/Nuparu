@@ -13,8 +13,7 @@ option(NUPARU_BUILD_PTEX "Build the Ptex pilot" OFF)
 option(NUPARU_BUILD_PARTIO "Build the Partio pilot" OFF)
 option(NUPARU_BUILD_GLEW "Build static GLEW" OFF)
 option(NUPARU_BUILD_CPUINFO "Build static cpuinfo" OFF)
-option(NUPARU_BUILD_ZMQ "Build static ZeroMQ and install cppzmq" OFF)
-option(NUPARU_BUILD_HEADERS "Package GLM, stb, tinyformat and cereal headers" OFF)
+option(NUPARU_BUILD_HEADERS "Package GLM, stb, tinyformat, cereal and Asio headers" OFF)
 option(NUPARU_BUILD_SOURCES "Package ImGui, imnodes, RMSD and Sobol sources" OFF)
 set(NUPARU_GLEW_ARCHIVE "" CACHE FILEPATH "Optional local GLEW 2.3.1 release archive")
 option(NUPARU_BUILD_OPENVDB "Build OpenVDB and NanoVDB" OFF)
@@ -23,7 +22,7 @@ option(NUPARU_BUILD_OPENSUBDIV "Build the OpenSubdiv pilot" OFF)
 if(NUPARU_BUILD_ALL)
     # Normal variables deliberately shadow cached pilot selections. Turning the
     # profile off restores the individual options without rewriting the cache.
-    foreach(dependency EMBREE TBB BOOST PTEX PARTIO GLEW CPUINFO ZMQ HEADERS SOURCES OPENVDB OPENSUBDIV)
+    foreach(dependency EMBREE TBB BOOST PTEX PARTIO GLEW CPUINFO HEADERS SOURCES OPENVDB OPENSUBDIV)
         set(NUPARU_BUILD_${dependency} ON)
     endforeach()
 endif()
@@ -97,7 +96,7 @@ if(NUPARU_BUILD_PARTIO AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/partio/s
     message(FATAL_ERROR "Partio submodule is missing. Run: git submodule update --init --recursive")
 endif()
 if(NUPARU_BUILD_HEADERS)
-    foreach(header glm/glm/glm.hpp stb/stb_image.h stb/stb_image_write.h tinyformat/tinyformat.h cereal/include/cereal/cereal.hpp)
+    foreach(header glm/glm/glm.hpp stb/stb_image.h stb/stb_image_write.h tinyformat/tinyformat.h cereal/include/cereal/cereal.hpp asio/asio/include/asio.hpp)
         if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/${header}")
             message(FATAL_ERROR "Header dependency is missing (${header}). Run: git submodule update --init --recursive")
         endif()
@@ -113,20 +112,13 @@ if(NUPARU_BUILD_SOURCES)
     endforeach()
     find_package(Git REQUIRED)
 endif()
-foreach(dependency GLEW CPUINFO ZMQ)
+foreach(dependency GLEW CPUINFO)
     if(NUPARU_BUILD_${dependency})
-        if(dependency STREQUAL "ZMQ")
-            set(nuparu_new_sources libzmq cppzmq)
-        else()
-            string(TOLOWER "${dependency}" nuparu_new_source)
-            set(nuparu_new_sources "${nuparu_new_source}")
+        string(TOLOWER "${dependency}" nuparu_new_source)
+        if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/${nuparu_new_source}/CMakeLists.txt" AND
+           NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/${nuparu_new_source}/build/cmake/CMakeLists.txt")
+            message(FATAL_ERROR "${nuparu_new_source} submodule is missing. Run: git submodule update --init --recursive")
         endif()
-        foreach(source IN LISTS nuparu_new_sources)
-            if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/${source}/CMakeLists.txt" AND
-               NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/${source}/build/cmake/CMakeLists.txt")
-                message(FATAL_ERROR "${source} submodule is missing. Run: git submodule update --init --recursive")
-            endif()
-        endforeach()
     endif()
 endforeach()
 if(NUPARU_BUILD_OPENVDB)
@@ -407,45 +399,6 @@ if(NUPARU_BUILD_CPUINFO)
         DEPENDEES install
     )
     set(nuparu_cpuinfo_dependency nuparu-cpuinfo)
-endif()
-
-if(NUPARU_BUILD_ZMQ)
-    set(nuparu_zmq_runtime_args)
-    if(WIN32)
-        list(APPEND nuparu_zmq_runtime_args
-            "-DCMAKE_PROJECT_INCLUDE_BEFORE:FILEPATH=${CMAKE_CURRENT_SOURCE_DIR}/cmake/ZeroMQMSVCRuntime.cmake"
-            -DCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=ON)
-    endif()
-    ExternalProject_Add(nuparu-zmq
-        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/libzmq"
-        DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
-        CMAKE_ARGS -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/zmq
-            -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
-            -DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER} ${NUPARU_COMMON_ARGS}
-            -DCMAKE_POLICY_VERSION_MINIMUM:STRING=3.5 ${nuparu_zmq_runtime_args}
-            -DBUILD_SHARED:BOOL=OFF -DBUILD_STATIC:BOOL=ON
-            -DENABLE_DRAFTS:BOOL=ON -DENABLE_WS:BOOL=OFF -DWITH_TLS:BOOL=OFF
-            -DWITH_LIBBSD:BOOL=OFF -DENABLE_CURVE:BOOL=OFF -DWITH_LIBSODIUM:BOOL=OFF
-            -DBUILD_TESTS:BOOL=OFF -DZMQ_BUILD_TESTS:BOOL=OFF -DWITH_DOCS:BOOL=OFF
-            -DWITH_PERF_TOOL:BOOL=OFF -DENABLE_CPACK:BOOL=OFF
-            -DZEROMQ_CMAKECONFIG_INSTALL_DIR:STRING=lib/cmake/ZeroMQ
-        LIST_SEPARATOR |
-    )
-    if(WIN32)
-        ExternalProject_Add_Step(nuparu-zmq verify-msvc-runtime
-            COMMAND ${CMAKE_COMMAND} "-DCOMPILE_COMMANDS=<BINARY_DIR>/compile_commands.json"
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/verify-zmq-msvc-runtime.cmake"
-            DEPENDEES configure DEPENDERS build ALWAYS TRUE
-        )
-    endif()
-    ExternalProject_Add_Step(nuparu-zmq install-bindings
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/zmq/share/licenses/libzmq ${NUPARU_STAGE_DIR}/zmq/share/licenses/cppzmq
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/deps/cppzmq/zmq.hpp ${CMAKE_CURRENT_SOURCE_DIR}/deps/cppzmq/zmq_addon.hpp ${NUPARU_STAGE_DIR}/zmq/include
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/LICENSE ${NUPARU_STAGE_DIR}/zmq/share/licenses/libzmq/LICENSE
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/deps/cppzmq/LICENSE ${NUPARU_STAGE_DIR}/zmq/share/licenses/cppzmq/LICENSE
-        DEPENDEES install
-    )
-    set(nuparu_zmq_dependency nuparu-zmq)
 endif()
 
 if(NUPARU_BUILD_PARTIO)
@@ -857,28 +810,17 @@ add_custom_target(nuparu-package ALL
         "-DNUPARU_INCLUDE_PARTIO=${NUPARU_BUILD_PARTIO}"
         "-DNUPARU_INCLUDE_GLEW=${NUPARU_BUILD_GLEW}"
         "-DNUPARU_INCLUDE_CPUINFO=${NUPARU_BUILD_CPUINFO}"
-        "-DNUPARU_INCLUDE_ZMQ=${NUPARU_BUILD_ZMQ}"
         "-DNUPARU_INCLUDE_HEADERS=${NUPARU_BUILD_HEADERS}"
         "-DNUPARU_INCLUDE_SOURCES=${NUPARU_BUILD_SOURCES}"
         "-DNUPARU_INCLUDE_OPENVDB=${NUPARU_BUILD_OPENVDB}"
         "-DNUPARU_INCLUDE_OPENSUBDIV=${NUPARU_BUILD_OPENSUBDIV}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/assemble-package.cmake"
-    DEPENDS nuparu-jsoncpp nuparu-glfw nuparu-zlib nuparu-Imath nuparu-openexr ${nuparu_tbb_dependency} ${nuparu_embree_dependency} ${nuparu_boost_dependency} ${nuparu_ptex_dependency} ${nuparu_partio_dependency} ${nuparu_osd_dependency} ${nuparu_openvdb_dependency} ${nuparu_glew_dependency} ${nuparu_cpuinfo_dependency} ${nuparu_zmq_dependency} ${nuparu_headers_dependency} ${nuparu_sources_dependency}
+    DEPENDS nuparu-jsoncpp nuparu-glfw nuparu-zlib nuparu-Imath nuparu-openexr ${nuparu_tbb_dependency} ${nuparu_embree_dependency} ${nuparu_boost_dependency} ${nuparu_ptex_dependency} ${nuparu_partio_dependency} ${nuparu_osd_dependency} ${nuparu_openvdb_dependency} ${nuparu_glew_dependency} ${nuparu_cpuinfo_dependency} ${nuparu_headers_dependency} ${nuparu_sources_dependency}
     VERBATIM
 )
 
 enable_testing()
-if(NUPARU_BUILD_ZMQ)
-    add_test(NAME zmq-msvc-runtime-selection
-        COMMAND ${CMAKE_COMMAND}
-            "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/test-zmq-msvc-runtime"
-            "-DFIXTURE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/zmq-msvc-runtime"
-            "-DTEST_GENERATOR=${CMAKE_GENERATOR}"
-            "-DHOOK=${CMAKE_CURRENT_SOURCE_DIR}/cmake/ZeroMQMSVCRuntime.cmake"
-            "-DVERIFY=${CMAKE_CURRENT_SOURCE_DIR}/cmake/verify-zmq-msvc-runtime.cmake"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/zmq-msvc-runtime.cmake")
-endif()
-if(NUPARU_BUILD_GLEW AND NUPARU_BUILD_CPUINFO AND NUPARU_BUILD_ZMQ)
+if(NUPARU_BUILD_GLEW AND NUPARU_BUILD_CPUINFO)
     add_test(NAME static-libraries-consumer
         COMMAND ${CMAKE_COMMAND}
             "-DPACKAGE_DIR=${CMAKE_INSTALL_PREFIX}"

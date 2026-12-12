@@ -43,12 +43,6 @@
 [submodule "deps/cpuinfo"]
 	path = deps/cpuinfo
 	url = https://github.com/pytorch/cpuinfo.git
-[submodule "deps/libzmq"]
-	path = deps/libzmq
-	url = https://github.com/zeromq/libzmq.git
-[submodule "deps/cppzmq"]
-	path = deps/cppzmq
-	url = https://github.com/zeromq/cppzmq.git
 [submodule "deps/glm"]
 	path = deps/glm
 	url = https://github.com/g-truc/glm.git
@@ -70,3 +64,6 @@
 [submodule "deps/zstd"]
 	path = deps/zstd
 	url = https://github.com/facebook/zstd.git
+[submodule "deps/asio"]
+	path = deps/asio
+	url = https://github.com/chriskohlhoff/asio.git

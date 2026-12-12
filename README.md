@@ -76,9 +76,9 @@ Wherever relevant, Nuparu generally follows the latest [VFX Reference Platform](
 
 |  |  |
 |---|---:|
+| [Asio](https://think-async.com/Asio/) | 1.38.2 (standalone) |
 | [Boost](https://github.com/boostorg/boost) | 1.92.0, selected subset |
 | [cereal](https://uscilab.github.io/cereal/) | 1.3.2, with custom compatibility patch |
-| [cppzmq](https://github.com/zeromq/cppzmq) | 4.11.0 |
 | [cpuinfo](https://github.com/pytorch/cpuinfo) | Commit 58610d0f |
 | [Embree](https://embree.github.io/) | 4.5.0 |
 | [GLEW](https://github.com/nigels-com/glew) | 2.3.1 |
@@ -103,4 +103,3 @@ Wherever relevant, Nuparu generally follows the latest [VFX Reference Platform](
 | [tinyformat](https://github.com/c42f/tinyformat) | 2.3.0 |
 | [zlib](https://www.zlib.net/) | 1.4 |
 | [Zstandard](https://github.com/facebook/zstd) | 1.5.7 |
-| [ZeroMQ (libzmq)](https://github.com/zeromq/libzmq) | 4.3.5 |

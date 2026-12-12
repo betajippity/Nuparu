@@ -1,5 +1,5 @@
 get_filename_component(_nuparu_headers_prefix "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
-foreach(header glm/glm.hpp stb_image/stb_image.h stb_image/stb_image_write.h tinyformat/tinyformat.h cereal/cereal.hpp)
+foreach(header glm/glm.hpp stb_image/stb_image.h stb_image/stb_image_write.h tinyformat/tinyformat.h cereal/cereal.hpp asio.hpp)
     if(NOT EXISTS "${_nuparu_headers_prefix}/include/${header}")
         message(FATAL_ERROR "Nuparu header package is missing ${header}")
     endif()
