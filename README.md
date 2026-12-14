@@ -80,6 +80,7 @@ Wherever relevant, Nuparu generally follows the latest [VFX Reference Platform](
 | [Boost](https://github.com/boostorg/boost) | 1.92.0, selected subset |
 | [cereal](https://uscilab.github.io/cereal/) | 1.3.2, with custom compatibility patch |
 | [cpuinfo](https://github.com/pytorch/cpuinfo) | Commit 58610d0f |
+| [Eigen](https://gitlab.com/libeigen/eigen) | 5.0.1 |
 | [Embree](https://embree.github.io/) | 4.5.0 |
 | [GLEW](https://github.com/nigels-com/glew) | 2.3.1 |
 | [GLFW](http://www.glfw.org/) | 3.5.1 |

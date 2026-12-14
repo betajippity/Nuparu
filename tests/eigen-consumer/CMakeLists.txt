@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(NuparuEigenConsumer LANGUAGES CXX)
+find_package(Eigen3 5.0.1 CONFIG REQUIRED NO_DEFAULT_PATH PATHS ${CMAKE_PREFIX_PATH})
+add_executable(eigen-consumer main.cpp)
+target_compile_features(eigen-consumer PRIVATE cxx_std_17)
+target_link_libraries(eigen-consumer PRIVATE Eigen3::Eigen)

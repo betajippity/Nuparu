@@ -9,6 +9,7 @@ option(NUPARU_BUILD_ALL "Build the complete Takua dependency package" ON)
 option(NUPARU_BUILD_EMBREE "Build the experimental native Embree package" OFF)
 option(NUPARU_BUILD_TBB "Build and package shared oneTBB" OFF)
 option(NUPARU_BUILD_BOOST "Build the Boost subset used by Takua" OFF)
+option(NUPARU_BUILD_EIGEN "Package the Eigen headers" OFF)
 option(NUPARU_BUILD_PTEX "Build the Ptex pilot" OFF)
 option(NUPARU_BUILD_PARTIO "Build the Partio pilot" OFF)
 option(NUPARU_BUILD_GLEW "Build static GLEW" OFF)
@@ -22,7 +23,7 @@ option(NUPARU_BUILD_OPENSUBDIV "Build the OpenSubdiv pilot" OFF)
 if(NUPARU_BUILD_ALL)
     # Normal variables deliberately shadow cached pilot selections. Turning the
     # profile off restores the individual options without rewriting the cache.
-    foreach(dependency EMBREE TBB BOOST PTEX PARTIO GLEW CPUINFO HEADERS SOURCES OPENVDB OPENSUBDIV)
+    foreach(dependency EMBREE TBB BOOST EIGEN PTEX PARTIO GLEW CPUINFO HEADERS SOURCES OPENVDB OPENSUBDIV)
         set(NUPARU_BUILD_${dependency} ON)
     endforeach()
 endif()
@@ -88,6 +89,9 @@ if(NUPARU_BUILD_EMBREE AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/embree/C
 endif()
 if(NUPARU_BUILD_TBB AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/onetbb/CMakeLists.txt")
     message(FATAL_ERROR "oneTBB submodule is missing. Run: git submodule update --init --recursive")
+endif()
+if(NUPARU_BUILD_EIGEN AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/eigen/CMakeLists.txt")
+    message(FATAL_ERROR "Eigen submodule is missing. Run: git submodule update --init --recursive")
 endif()
 if(NUPARU_BUILD_PTEX AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/ptex/CMakeLists.txt")
     message(FATAL_ERROR "Ptex submodule is missing. Run: git submodule update --init --recursive")
@@ -245,6 +249,39 @@ if(NUPARU_BUILD_BOOST)
         DEPENDEES install
     )
     set(nuparu_boost_dependency nuparu-boost)
+endif()
+
+if(NUPARU_BUILD_EIGEN)
+    # Header-only: use upstream's install rules for its CMake package, without
+    # building its tests, BLAS/LAPACK libraries, documentation or demos.
+    ExternalProject_Add(nuparu-eigen
+        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/eigen"
+        DOWNLOAD_COMMAND "" UPDATE_COMMAND "" BUILD_ALWAYS TRUE
+        CMAKE_ARGS
+            -DCMAKE_INSTALL_PREFIX:PATH=${NUPARU_STAGE_DIR}/eigen
+            -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
+            -DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}
+            ${NUPARU_COMMON_ARGS}
+            -DBUILD_TESTING:BOOL=OFF -DEIGEN_BUILD_TESTING:BOOL=OFF
+            -DEIGEN_BUILD_BLAS:BOOL=OFF -DEIGEN_BUILD_LAPACK:BOOL=OFF
+            -DEIGEN_BUILD_DOC:BOOL=OFF -DEIGEN_BUILD_DEMOS:BOOL=OFF
+            -DEIGEN_BUILD_PKGCONFIG:BOOL=OFF -DEIGEN_BUILD_CMAKE_PACKAGE:BOOL=ON
+            -DCMAKE_EXPORT_PACKAGE_REGISTRY:BOOL=OFF
+        LIST_SEPARATOR |
+    )
+    # Do not carry headers removed by an upgrade into the package.
+    ExternalProject_Add_Step(nuparu-eigen clean-stage
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${NUPARU_STAGE_DIR}/eigen"
+        DEPENDEES build DEPENDERS install ALWAYS TRUE
+    )
+    ExternalProject_Add_Step(nuparu-eigen install-license
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${NUPARU_STAGE_DIR}/eigen/share/licenses/eigen
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different <SOURCE_DIR>/COPYING.README <SOURCE_DIR>/COPYING.MPL2
+            <SOURCE_DIR>/COPYING.APACHE <SOURCE_DIR>/COPYING.BSD <SOURCE_DIR>/COPYING.MINPACK
+            ${NUPARU_STAGE_DIR}/eigen/share/licenses/eigen
+        DEPENDEES install
+    )
+    set(nuparu_eigen_dependency nuparu-eigen)
 endif()
 
 ExternalProject_Add(nuparu-jsoncpp
@@ -806,6 +843,7 @@ add_custom_target(nuparu-package ALL
         "-DNUPARU_INCLUDE_EMBREE=${NUPARU_BUILD_EMBREE}"
         "-DNUPARU_INCLUDE_TBB=${NUPARU_BUILD_TBB}"
         "-DNUPARU_INCLUDE_BOOST=${NUPARU_BUILD_BOOST}"
+        "-DNUPARU_INCLUDE_EIGEN=${NUPARU_BUILD_EIGEN}"
         "-DNUPARU_INCLUDE_PTEX=${NUPARU_BUILD_PTEX}"
         "-DNUPARU_INCLUDE_PARTIO=${NUPARU_BUILD_PARTIO}"
         "-DNUPARU_INCLUDE_GLEW=${NUPARU_BUILD_GLEW}"
@@ -815,7 +853,7 @@ add_custom_target(nuparu-package ALL
         "-DNUPARU_INCLUDE_OPENVDB=${NUPARU_BUILD_OPENVDB}"
         "-DNUPARU_INCLUDE_OPENSUBDIV=${NUPARU_BUILD_OPENSUBDIV}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/assemble-package.cmake"
-    DEPENDS nuparu-jsoncpp nuparu-glfw nuparu-zlib nuparu-Imath nuparu-openexr ${nuparu_tbb_dependency} ${nuparu_embree_dependency} ${nuparu_boost_dependency} ${nuparu_ptex_dependency} ${nuparu_partio_dependency} ${nuparu_osd_dependency} ${nuparu_openvdb_dependency} ${nuparu_glew_dependency} ${nuparu_cpuinfo_dependency} ${nuparu_headers_dependency} ${nuparu_sources_dependency}
+    DEPENDS nuparu-jsoncpp nuparu-glfw nuparu-zlib nuparu-Imath nuparu-openexr ${nuparu_tbb_dependency} ${nuparu_embree_dependency} ${nuparu_boost_dependency} ${nuparu_eigen_dependency} ${nuparu_ptex_dependency} ${nuparu_partio_dependency} ${nuparu_osd_dependency} ${nuparu_openvdb_dependency} ${nuparu_glew_dependency} ${nuparu_cpuinfo_dependency} ${nuparu_headers_dependency} ${nuparu_sources_dependency}
     VERBATIM
 )
 
@@ -830,7 +868,7 @@ if(NUPARU_BUILD_GLEW AND NUPARU_BUILD_CPUINFO)
             "-DTEST_EXECUTABLE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/graphics-dependency-consumer.cmake")
 endif()
-foreach(dependency ptex opensubdiv partio openvdb headers sources)
+foreach(dependency eigen ptex opensubdiv partio openvdb headers sources)
     string(TOUPPER "${dependency}" dependency_upper)
     if(NUPARU_BUILD_${dependency_upper})
         add_test(NAME ${dependency}-consumer
